@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nginx Config - Tài liệu cấu hình</title>
+<style>
+  body { font-family: 'Segoe UI', Arial, sans-serif; margin: 0; padding: 20px; background: #f5f5f5; color: #333; }
+  .container { max-width: 1100px; margin: 0 auto; }
+  h1 { color: #009639; border-bottom: 3px solid #009639; padding-bottom: 10px; }
+  h2 { color: #005cbf; margin-top: 30px; }
+  h3 { color: #444; margin-bottom: 5px; }
+  .info { background: #e8f0fe; border-left: 4px solid #005cbf; padding: 12px 16px; border-radius: 4px; margin: 10px 0; }
+  .warning { background: #fff3cd; border-left: 4px solid #ffc107; padding: 12px 16px; border-radius: 4px; margin: 10px 0; }
+  .server-block { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 16px 20px; margin: 16px 0; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+  .server-header { font-weight: bold; font-size: 1.1em; color: #009639; margin-bottom: 8px; }
+  .server-desc { margin-bottom: 12px; color: #555; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+  th, td { border: 1px solid #ddd; padding: 8px 12px; text-align: left; }
+  th { background: #009639; color: #fff; }
+  tr:nth-child(even) { background: #f9f9f9; }
+  code { background: #e8e8e8; padding: 2px 6px; border-radius: 3px; font-size: 0.9em; }
+  pre { background: #1e1e1e; color: #d4d4d4; padding: 16px; border-radius: 6px; overflow-x: auto; font-size: 0.85em; }
+  .tag { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 0.8em; font-weight: bold; margin: 2px; }
+  .tag-http { background: #d4edda; color: #155724; }
+  .tag-https { background: #cce5ff; color: #004085; }
+  .tag-ws { background: #e2d5f1; color: #6a1b9a; }
+  .tag-proxy { background: #fff3cd; color: #856404; }
+  .tag-static { background: #f8d7da; color: #721c24; }
+  .footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid #ddd; font-size: 0.85em; color: #888; text-align: center; }
+</style>
+</head>
+<body>
+<div class="container">
+
+<h1>Nginx Config - Tài liệu cấu hình</h1>
+<div class="info">
+  <strong>Server:</strong> w2k22-websrv &nbsp;|&nbsp;
+  <strong>Path:</strong> C:\nginx-1.29.4\conf\nginx.conf &nbsp;|&nbsp;
+  <strong>SSL:</strong> *.securityzone.vn (wildcard) &nbsp;|&nbsp;
+  <strong>Repo:</strong> https://github.com/congthanh2101-svg/ngnx-win-129
+</div>
+
+<h2>Tổng quan Server Blocks</h2>
+<p>Tổng cộng <strong>9 server blocks</strong>, tất cả đều dùng SSL wildcard cert <code>STAR.securityzone.vn</code>.</p>
+
+<table>
+  <tr><th>#</th><th>Port</th><th>Server Name</th><th>Mục đích</th><th>Backend</th></tr>
+  <tr>
+    <td>1</td><td>80</td><td>localhost</td><td>Static file serving mặc định</td><td>html/ (local)</td>
+  </tr>
+  <tr>
+    <td>2</td><td>443</td><td>192.168.1.129</td><td>Main HTTPS + Pipecat bridge</td><td>localhost:8080 + :3099</td>
+  </tr>
+  <tr>
+    <td>3</td><td>543</td><td>192.168.1.129</td><td>Pipecat Nodejs (CORS)</td><td>localhost:5173</td>
+  </tr>
+  <tr>
+    <td>4</td><td>444</td><td>test.pop.local</td><td>Whisper ASR WebSocket</td><td>192.168.1.139:8000/asr</td>
+  </tr>
+  <tr>
+    <td>5</td><td>9443</td><td>test.pop.local</td><td>Whisper ASR WebSocket (http2)</td><td>192.168.1.139:8000/asr</td>
+  </tr>
+  <tr>
+    <td>6</td><td>80</td><td>fpbx01.securityzone.vn</td><td>fpbx01 HTTP proxy</td><td>http://192.168.1.15</td>
+  </tr>
+  <tr>
+    <td>7</td><td>443</td><td>fpbx01.securityzone.vn</td><td>fpbx01 HTTPS proxy</td><td>https://192.168.1.15</td>
+  </tr>
+  <tr>
+    <td>8</td><td>80</td><td>fpbx02.securityzone.vn</td><td>fpbx02 HTTP proxy</td><td>http://192.168.1.16</td>
+  </tr>
+  <tr>
+    <td>9</td><td>443</td><td>fpbx02.securityzone.vn</td><td>fpbx02 HTTPS proxy</td><td>https://192.168.1.16</td>
+  </tr>
+</table>
+
+<h2>Chi tiết Server Blocks</h2>
+
+<!-- Block 1 -->
+<div class="server-block">
+  <div class="server-header">1. Default HTTP (port 80)</div>
+  <div><span class="tag tag-http">HTTP</span><span class="tag tag-static">Static</span></div>
+  <table>
+    <tr><td>listen</td><td>80</td></tr>
+    <tr><td>server_name</td><td>localhost</td></tr>
+    <tr><td>root</td><td>html/</td></tr>
+    <tr><td>index</td><td>index.html, index.htm</td></tr>
+  </table>
+</div>
+
+<!-- Block 2 -->
+<div class="server-block">
+  <div class="server-header">2. Main HTTPS (port 443) — Pipecat + Web</div>
+  <div><span class="tag tag-https">HTTPS</span><span class="tag tag-proxy">Proxy</span><span class="tag tag-ws">WebSocket</span></div>
+
+  <h3 style="margin-top:12px;">SSL</h3>
+  <table>
+    <tr><td>Cert</td><td>C:\nginx-1.29.4\certs-2026\STAR.securityzone.vn.crt</td></tr>
+    <tr><td>Key</td><td>C:\nginx-1.29.4\certs-2026\STAR.securityzone.vn_key.key</td></tr>
+    <tr><td>Ciphers</td><td>HIGH:!aNULL:!MD5</td></tr>
+  </table>
+
+  <h3>Các location</h3>
+  <table>
+    <tr><th>Location</th><th>Backend</th><th>Ghi chú</th></tr>
+    <tr><td><code>/</code></td><td>http://localhost:8080</td><td>Web app chính</td></tr>
+    <tr><td><code>= /connect</code></td><td>http://localhost:3099/connect</td><td>Pipecat bridge connect</td></tr>
+    <tr><td><code>= /ws</code></td><td>http://localhost:3099/ws</td><td>Pipecat WebSocket (7d timeout, no buffer)</td></tr>
+  </table>
+  <div class="warning"><strong>Lưu ý:</strong> Location <code>= /ws</code> dùng <code>proxy_connect_timeout 7d</code> cho kết nối WebSocket dài hạn, tắt buffering cho streaming audio.</div>
+</div>
+
+<!-- Block 3 -->
+<div class="server-block">
+  <div class="server-header">3. Pipecat Nodejs (port 543)</div>
+  <div><span class="tag tag-https">HTTPS</span><span class="tag tag-proxy">Proxy</span></div>
+
+  <h3 style="margin-top:12px;">CORS Headers</h3>
+  <table>
+    <tr><td>Access-Control-Allow-Origin</td><td>https://web.securityzone.vn:543</td></tr>
+    <tr><td>Access-Control-Allow-Methods</td><td>GET, POST, OPTIONS</td></tr>
+    <tr><td>Access-Control-Allow-Headers</td><td>Content-Type</td></tr>
+  </table>
+
+  <h3>Location</h3>
+  <table>
+    <tr><th>Location</th><th>Backend</th></tr>
+    <tr><td><code>/</code></td><td>http://localhost:5173</td></tr>
+  </table>
+  <div class="info"><strong>Ghi chú:</strong> Xử lý CORS cho Pipecat Nodejs dev server. OPTIONS request trả về 204 ngay lập tức.</div>
+</div>
+
+<!-- Block 4 -->
+<div class="server-block">
+  <div class="server-header">4. Whisper ASR (port 444)</div>
+  <div><span class="tag tag-https">HTTPS</span><span class="tag tag-ws">WebSocket</span></div>
+  <table>
+    <tr><td>listen</td><td>444 ssl http2</td></tr>
+    <tr><td>server_name</td><td>test.pop.local</td></tr>
+    <tr><td>Location <code>/asr</code></td><td>proxy_pass http://192.168.1.139:8000/asr</td></tr>
+  </table>
+  <p>WebSocket proxy tới ASR server. WebSocket headers, 7d timeout, no buffering.</p>
+</div>
+
+<!-- Block 5 -->
+<div class="server-block">
+  <div class="server-header">5. Whisper ASR (port 9443)</div>
+  <div><span class="tag tag-https">HTTPS</span><span class="tag tag-ws">WebSocket</span></div>
+  <table>
+    <tr><td>listen</td><td>9443 ssl http2</td></tr>
+    <tr><td>server_name</td><td>test.pop.local</td></tr>
+    <tr><td>Location <code>/asr</code></td><td>proxy_pass http://192.168.1.139:8000/asr</td></tr>
+  </table>
+  <div class="warning"><strong>Lưu ý:</strong> Block này gần giống block port 444, chỉ khác port. Có thể dư thừa.</div>
+</div>
+
+<!-- Block 6 -->
+<div class="server-block" style="border-left: 4px solid #28a745;">
+  <div class="server-header">6. fpbx01 HTTP (port 80)</div>
+  <div><span class="tag tag-http">HTTP</span><span class="tag tag-proxy">Proxy</span></div>
+  <table>
+    <tr><td>listen</td><td>80</td></tr>
+    <tr><td>server_name</td><td>fpbx01.securityzone.vn</td></tr>
+    <tr><td>Location <code>/</code></td><td>proxy_pass http://192.168.1.15</td></tr>
+  </table>
+  <div class="info"><strong>Mục đích:</strong> Truy cập PBX system qua domain fpbx01.securityzone.vn (không SSL).</div>
+</div>
+
+<!-- Block 7 -->
+<div class="server-block" style="border-left: 4px solid #28a745;">
+  <div class="server-header">7. fpbx01 HTTPS (port 443)</div>
+  <div><span class="tag tag-https">HTTPS</span><span class="tag tag-proxy">Proxy</span></div>
+  <table>
+    <tr><td>listen</td><td>443 ssl</td></tr>
+    <tr><td>server_name</td><td>fpbx01.securityzone.vn</td></tr>
+    <tr><td>SSL Cert</td><td>STAR.securityzone.vn.crt (wildcard)</td></tr>
+    <tr><td>Location <code>/</code></td><td>proxy_pass https://192.168.1.15</td></tr>
+    <tr><td>proxy_ssl_verify</td><td>off</td></tr>
+  </table>
+  <div class="info">
+    <strong>Mục đích:</strong> Truy cập PBX system qua domain fpbx01.securityzone.vn (có SSL).<br>
+    <strong>proxy_ssl_verify off:</strong> Backend 192.168.1.15 có thể dùng self-signed cert.
+  </div>
+</div>
+
+<!-- Block 8 -->
+<div class="server-block" style="border-left: 4px solid #28a745;">
+  <div class="server-header">8. fpbx02 HTTP (port 80)</div>
+  <div><span class="tag tag-http">HTTP</span><span class="tag tag-proxy">Proxy</span></div>
+  <table>
+    <tr><td>listen</td><td>80</td></tr>
+    <tr><td>server_name</td><td>fpbx02.securityzone.vn</td></tr>
+    <tr><td>Location <code>/</code></td><td>proxy_pass http://192.168.1.16</td></tr>
+  </table>
+  <div class="info"><strong>Mục đích:</strong> Truy cập PBX system qua domain fpbx02.securityzone.vn (không SSL).</div>
+</div>
+
+<!-- Block 9 -->
+<div class="server-block" style="border-left: 4px solid #28a745;">
+  <div class="server-header">9. fpbx02 HTTPS (port 443)</div>
+  <div><span class="tag tag-https">HTTPS</span><span class="tag tag-proxy">Proxy</span></div>
+  <table>
+    <tr><td>listen</td><td>443 ssl</td></tr>
+    <tr><td>server_name</td><td>fpbx02.securityzone.vn</td></tr>
+    <tr><td>SSL Cert</td><td>STAR.securityzone.vn.crt (wildcard)</td></tr>
+    <tr><td>Location <code>/</code></td><td>proxy_pass https://192.168.1.16</td></tr>
+    <tr><td>proxy_ssl_verify</td><td>off</td></tr>
+  </table>
+  <div class="info">
+    <strong>Mục đích:</strong> Truy cập PBX system qua domain fpbx02.securityzone.vn (có SSL).<br>
+    <strong>proxy_ssl_verify off:</strong> Backend 192.168.1.16 có thể dùng self-signed cert.
+  </div>
+</div>
+
+<h2>Sơ đồ luồng request</h2>
+<pre>
+fpbx01.securityzone.vn:80   --> http://192.168.1.15
+fpbx01.securityzone.vn:443  --> https://192.168.1.15 (proxy_ssl_verify off)
+fpbx02.securityzone.vn:80   --> http://192.168.1.16
+fpbx02.securityzone.vn:443  --> https://192.168.1.16 (proxy_ssl_verify off)
+
+192.168.1.129:443/           --> localhost:8080 (Web app)
+192.168.1.129:443/connect    --> localhost:3099/connect (Pipecat bridge)
+192.168.1.129:443/ws         --> localhost:3099/ws (Pipecat WebSocket)
+192.168.1.129:543/           --> localhost:5173 (Pipecat Nodejs dev)
+
+test.pop.local:444/asr       --> 192.168.1.139:8000/asr (Whisper ASR)
+test.pop.local:9443/asr      --> 192.168.1.139:8000/asr (Whisper ASR http2)
+</pre>
+
+<h2>Lịch sử thay đổi</h2>
+<table>
+  <tr><th>Commit</th><th>Ngày</th><th>Mô tả</th></tr>
+  <tr>
+    <td><code>b0aff33</code></td>
+    <td>2026-05-15</td>
+    <td>Add proxy config for fpbx01.securityzone.vn -> 192.168.1.15</td>
+  </tr>
+  <tr>
+    <td><code>(chưa commit)</code></td>
+    <td>2026-05-15</td>
+    <td>Add proxy config for fpbx02.securityzone.vn -> 192.168.1.16</td>
+  </tr>
+</table>
+
+<h2>Thông tin SSL</h2>
+<table>
+  <tr><td>Certificate</td><td>C:\nginx-1.29.4\certs-2026\STAR.securityzone.vn.crt</td></tr>
+  <tr><td>Private Key</td><td>C:\nginx-1.29.4\certs-2026\STAR.securityzone.vn_key.key</td></tr>
+  <tr><td>Loại</td><td>Wildcard *.securityzone.vn</td></tr>
+  <tr><td>Issued To</td><td>*.securityzone.vn</td></tr>
+</table>
+
+<div class="footer">
+  Generated: 2026-05-15 &nbsp;|&nbsp; Cập nhật lần cuối: 2026-05-15
+</div>
+
+</div>
+</body>
+</html>
